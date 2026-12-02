@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from "react";
+import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { usePrototype } from "./store";
@@ -16,8 +17,9 @@ export function downloadText(name: string, text: string, type = "application/jso
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function SettingsPage() {
-  const { state, reset, importState, original } = usePrototype();
-  const [pending, setPending] = useState<"reset" | "import" | null>(null);
+  const { state, reset, importState, loadScenario, original } = usePrototype();
+  const navigate = useNavigate();
+  const [pending, setPending] = useState<"reset" | "import" | "scenario" | null>(null);
   const [raw, setRaw] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -41,6 +43,11 @@ export function SettingsPage() {
     if (pending === "reset") {
       reset();
       setMessage("Przywrócono scenariusz początkowy.");
+    } else if (pending === "scenario") {
+      loadScenario();
+      setPending(null);
+      navigate("/app/kandydaci");
+      return;
     } else if (importState(raw)) {
       setMessage("Dane zostały zaimportowane.");
     }
@@ -94,6 +101,17 @@ export function SettingsPage() {
         {message && <p role="status">{message}</p>}
       </section>
       <section className="prototype-panel prototype-form mt-6">
+        <h2>Scenariusz testu: własny wkład kandydata</h2>
+        <p>
+          Wczytuje 6 fikcyjnych zgłoszeń na ofertę „AI Operations Specialist” w BrightLabs i ustawia
+          osobę Karolina Wiśniewska (pracodawca). Match Score i podsumowania to stałe, przygotowane
+          wartości. Pytania na karcie kandydata to gotowe szablony, nie odpowiedzi AI.
+        </p>
+        <Button variant="outline" onClick={() => setPending("scenario")}>
+          Wczytaj scenariusz testu
+        </Button>
+      </section>
+      <section className="prototype-panel prototype-form mt-6">
         <h2>O prototypie</h2>
         <p>
           Wybór osoby zastępuje logowanie. Propozycje AI, Match Score i podsumowania odtwarzają
@@ -105,9 +123,15 @@ export function SettingsPage() {
         onOpenChange={(v) => {
           if (!v) setPending(null);
         }}
-        title={pending === "reset" ? "Zresetować scenariusz?" : "Zastąpić dane scenariusza?"}
+        title={
+          pending === "reset"
+            ? "Zresetować scenariusz?"
+            : pending === "scenario"
+              ? "Wczytać scenariusz testu?"
+              : "Zastąpić dane scenariusza?"
+        }
         description="Ta operacja zastąpi lokalne zmiany. Możesz najpierw wyeksportować dane."
-        label={pending === "reset" ? "Resetuj" : "Importuj"}
+        label={pending === "reset" ? "Resetuj" : pending === "scenario" ? "Wczytaj" : "Importuj"}
         pending={false}
         onConfirm={confirm}
       />

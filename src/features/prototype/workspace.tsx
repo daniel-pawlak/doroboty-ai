@@ -10,7 +10,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { JobCard } from "@/features/jobs/job-card";
 import { ApplicationOfferPreview } from "@/features/jobs/application-offer-preview";
 import { usePrototype } from "./store";
-import { currentPerson, publishedJobs, stageLabels, MIN_APPLICATION_ANSWER_LENGTH } from "./model";
+import {
+  currentPerson,
+  publishedJobs,
+  stageLabels,
+  MAX_OWN_CONTRIBUTION_LENGTH,
+  MIN_APPLICATION_ANSWER_LENGTH,
+} from "./model";
+import { EMPTY_OWN_CONTRIBUTION, verificationLabels } from "./own-contribution";
+import { Badge } from "@/components/ui/badge";
 import { PageTitle, Empty, NotFound, Notice } from "./shell";
 import { CvAttachment } from "./cv-attachment";
 import { MatchScore } from "./match-score";
@@ -239,6 +247,7 @@ export function ApplyPage() {
   const notes = draft?.notes ?? "";
   const generated = draft?.generated ?? "";
   const [answer, setAnswer] = useState(draft?.answer ?? "");
+  const [ownContribution, setOwnContribution] = useState(draft?.ownContribution ?? "");
   const [consent, setConsent] = useState(false);
   const [message, setMessage] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -281,7 +290,17 @@ export function ApplyPage() {
       document.getElementById("application-consent")?.focus();
       return;
     }
-    if (run({ type: "submit", jobId: job!.id, notes, generated, answer, consent })) {
+    if (
+      run({
+        type: "submit",
+        jobId: job!.id,
+        notes,
+        generated,
+        answer,
+        ownContribution,
+        consent,
+      })
+    ) {
       submittedOnce.current = true;
       setSubmitted(true);
       if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -352,6 +371,29 @@ export function ApplyPage() {
                 : `Minimum ${MIN_APPLICATION_ANSWER_LENGTH} znaków. Obecnie: ${answerLength}.`}
             </p>
           </section>
+          <section
+            className="application-form-section application-answer"
+            aria-label="Twój własny wkład"
+          >
+            <Field label="Co zrobiłeś/zrobiłaś sam(a)? (opcjonalnie)">
+              <Textarea
+                disabled={submitted}
+                maxLength={MAX_OWN_CONTRIBUTION_LENGTH}
+                rows={3}
+                aria-describedby="application-own-help"
+                value={ownContribution}
+                onChange={(e) => {
+                  setOwnContribution(e.target.value);
+                  setConsent(false);
+                }}
+              />
+            </Field>
+            <p id="application-own-help" className="text-sm text-muted-foreground">
+              Jedno–dwa zdania o Twojej części pracy, np. co zbudowałeś(-aś) albo o czym
+              decydowałeś(-aś), a co robili inni. Pracodawca zobaczy je dokładnie tak, jak je
+              napiszesz, obok odpowiedzi. Maksymalnie {MAX_OWN_CONTRIBUTION_LENGTH} znaków.
+            </p>
+          </section>
           <div className="application-form-section application-submit">
             <label className="application-consent">
               <Checkbox
@@ -387,7 +429,9 @@ export function ApplyPage() {
                 disabled={submitted}
                 variant="outline"
                 onClick={() => {
-                  if (run({ type: "draft", jobId: job.id, notes, generated, answer }))
+                  if (
+                    run({ type: "draft", jobId: job.id, notes, generated, answer, ownContribution })
+                  )
                     setMessage("Szkic został zapisany.");
                 }}
               >
@@ -454,6 +498,23 @@ export function ApplicationsPage({ employer = false }: { employer?: boolean }) {
                 </div>
                 <MatchScore score={a.score} />
               </div>
+              {employer && (
+                <div className="own-contribution-row">
+                  <div className="own-contribution-row-head">
+                    <p className="own-contribution-row-label">Co zrobił(a) sam(a)</p>
+                    <Badge
+                      variant={
+                        a.verification && a.verification !== "unchecked" ? "default" : "secondary"
+                      }
+                    >
+                      {verificationLabels[a.verification ?? "unchecked"]}
+                    </Badge>
+                  </div>
+                  <p className={a.ownContribution?.trim() ? undefined : "text-muted-foreground"}>
+                    {a.ownContribution?.trim() || EMPTY_OWN_CONTRIBUTION}
+                  </p>
+                </div>
+              )}
               {employer && <p className="mt-4 text-muted-foreground">{a.summary}</p>}
             </article>
           ))

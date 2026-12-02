@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { initialState, transition, type Action, type State } from "./model";
+import { ownContributionScenario } from "./scenario";
 import { parseState, readState, saveState, type StoragePort } from "./storage";
 function browserStorage(): StoragePort | null {
   try {
@@ -64,6 +65,7 @@ function useStore() {
     importState,
     clearError: () => setError(""),
     reset: () => commit(initialState(), true),
+    loadScenario: () => commit(ownContributionScenario(), true),
   };
 }
 type Store = ReturnType<typeof useStore>;
