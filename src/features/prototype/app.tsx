@@ -148,10 +148,10 @@ function AppRoutes() {
     </Routes>
   );
 }
-export function App() {
+export function App({ posthogEnabled }: { posthogEnabled: boolean }) {
   return (
     <ErrorBoundary fallback={<AppError />}>
-      <PrototypeProvider>
+      <PrototypeProvider posthogEnabled={posthogEnabled}>
         <HashRouter>
           <AppRoutes />
         </HashRouter>

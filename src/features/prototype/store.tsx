@@ -7,7 +7,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { initialState, transition, type Action, type State } from "./model";
+import { usePostHog } from "@posthog/react";
+import { prototypeLogger } from "@/lib/posthog-logger";
+import {
+  currentPerson,
+  initialState,
+  transition,
+  type Action,
+  type Person,
+  type State,
+} from "./model";
 import { ownContributionScenario } from "./scenario";
 import { STORAGE_KEY, parseState, readState, saveState, type StoragePort } from "./storage";
 function browserStorage(): StoragePort | null {
@@ -17,7 +26,8 @@ function browserStorage(): StoragePort | null {
     return null;
   }
 }
-function useStore() {
+function useStore(posthogEnabled: boolean) {
+  const posthog = usePostHog();
   const [loaded] = useState(() => readState(browserStorage()));
   const [state, setState] = useState(loaded.state);
   const [issue, setIssue] = useState(loaded.issue);
@@ -25,6 +35,8 @@ function useStore() {
   const [blocked, setBlocked] = useState(loaded.blocked);
   const [synced, setSynced] = useState(false);
   const latest = useRef(state);
+  const identifiedPersonId = useRef<string | null>(null);
+  const activePerson = currentPerson(state);
   /** True while this tab holds changes that are not in localStorage. */
   const unsaved = useRef(false);
   function commit(next: State, replace = false) {
@@ -46,9 +58,62 @@ function useStore() {
       setIssue((e as Error).message);
     }
   }
+  function captureAction(action: Action, previous: State) {
+    if (!posthogEnabled) return;
+
+    try {
+      switch (action.type) {
+        case "profile":
+          posthog.capture("candidate_profile_saved");
+          prototypeLogger.candidateProfileSaved();
+          break;
+        case "toggle_saved": {
+          const saved = latest.current.saved.some((item) => item.jobId === action.jobId);
+          posthog.capture("job_saved", { saved });
+          break;
+        }
+        case "draft":
+          posthog.capture("application_draft_saved");
+          break;
+        case "submit": {
+          const job = latest.current.jobs.find((item) => item.id === action.jobId);
+          posthog.capture("application_submitted", { job_category: job?.category });
+          prototypeLogger.applicationSubmitted(job?.category);
+          break;
+        }
+        case "withdraw":
+          posthog.capture("application_withdrawn");
+          break;
+        case "stage":
+          posthog.capture("application_stage_updated", { stage: action.stage });
+          break;
+        case "publish": {
+          const isNew = !previous.jobs.some((item) => item.id === action.job.id);
+          posthog.capture("job_published", {
+            is_new: isNew,
+            job_category: action.job.category,
+            remote_status: action.job.remoteStatus,
+          });
+          prototypeLogger.jobPublished({
+            isNew,
+            jobCategory: action.job.category,
+            remoteStatus: action.job.remoteStatus,
+          });
+          break;
+        }
+        case "company":
+          posthog.capture("company_profile_saved");
+          break;
+      }
+    } catch {
+      // Analytics must not interfere with prototype actions.
+    }
+  }
   function run(action: Action) {
     try {
-      commit(transition(latest.current, action));
+      const previous = latest.current;
+      commit(transition(previous, action));
+      captureAction(action, previous);
       return true;
     } catch (e) {
       setError(
@@ -59,6 +124,30 @@ function useStore() {
       return false;
     }
   }
+  const identifyPerson = useCallback(
+    (person: Person) => {
+      if (!posthogEnabled || identifiedPersonId.current === person.id) return;
+
+      try {
+        if (identifiedPersonId.current) posthog.reset();
+        posthog.identify(person.id, { name: person.name, role: person.role });
+      } catch {
+        // Analytics must not interfere with selecting a prototype account.
+      }
+      identifiedPersonId.current = person.id;
+    },
+    [posthog, posthogEnabled],
+  );
+  const clearIdentity = useCallback(() => {
+    if (!posthogEnabled || !identifiedPersonId.current) return;
+
+    try {
+      posthog.reset();
+    } catch {
+      // Analytics must not interfere with logging out of the prototype.
+    }
+    identifiedPersonId.current = null;
+  }, [posthog, posthogEnabled]);
   function importState(raw: string) {
     try {
       const next = parseState(raw);
@@ -72,6 +161,10 @@ function useStore() {
   useEffect(() => {
     document.documentElement.classList.remove("dark");
   }, []);
+  useEffect(() => {
+    if (activePerson) identifyPerson(activePerson);
+    else clearIdentity();
+  }, [activePerson, clearIdentity, identifyPerson]);
   // Another tab of this origin saved the scenario: adopt it instead of overwriting it later.
   useEffect(() => {
     function onStorage(event: StorageEvent) {
@@ -103,9 +196,26 @@ function useStore() {
     error,
     blocked,
     synced,
+    posthogEnabled,
     dismissSynced: useCallback(() => setSynced(false), []),
     original: loaded.original,
     run,
+    selectPerson: (person: Person) => {
+      const selected = run({ type: "select_person", id: person.id });
+      if (selected && posthogEnabled) {
+        identifyPerson(person);
+        try {
+          posthog.capture("prototype_person_selected", { role: person.role });
+        } catch {
+          // Analytics must not interfere with selecting a prototype account.
+        }
+      }
+      return selected;
+    },
+    logout: () => {
+      clearIdentity();
+      return run({ type: "select_person", id: null });
+    },
     importState,
     clearError: () => setError(""),
     reset: () => commit(initialState(), true),
@@ -114,8 +224,14 @@ function useStore() {
 }
 type Store = ReturnType<typeof useStore>;
 const Context = createContext<Store | null>(null);
-export function PrototypeProvider({ children }: { children: ReactNode }) {
-  const store = useStore();
+export function PrototypeProvider({
+  children,
+  posthogEnabled,
+}: {
+  children: ReactNode;
+  posthogEnabled: boolean;
+}) {
+  const store = useStore(posthogEnabled);
   return <Context.Provider value={store}>{children}</Context.Provider>;
 }
 export function usePrototype() {
