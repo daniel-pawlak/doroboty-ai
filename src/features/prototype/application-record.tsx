@@ -21,10 +21,19 @@ export function ApplicationRecord({
   statusRef,
   children,
   footer,
+  answerLead,
 }: {
   application: Pick<
     Application,
-    "candidateId" | "candidateName" | "jobTitle" | "stage" | "answer" | "cv" | "score" | "summary"
+    | "candidateId"
+    | "candidateName"
+    | "jobTitle"
+    | "stage"
+    | "answer"
+    | "cv"
+    | "score"
+    | "summary"
+    | "ownContribution"
   >;
   companyName: string;
   audience: "candidate" | "employer";
@@ -32,6 +41,8 @@ export function ApplicationRecord({
   statusRef?: Ref<HTMLSpanElement>;
   children?: ReactNode;
   footer?: ReactNode;
+  /** Optional role-specific content shown above the submitted answer. */
+  answerLead?: ReactNode;
 }) {
   const candidate = audience === "candidate";
   const title = candidate ? application.jobTitle : application.candidateName;
@@ -73,8 +84,15 @@ export function ApplicationRecord({
               label: "Odpowiedź",
               content: (
                 <>
+                  {answerLead}
                   <h3>Przesłana aplikacja</h3>
                   <p>{application.answer}</p>
+                  {candidate && application.ownContribution?.trim() && (
+                    <>
+                      <h3 className="record-subsequent-heading">Co zrobiłeś/zrobiłaś sam(a)</h3>
+                      <p>{application.ownContribution}</p>
+                    </>
+                  )}
                 </>
               ),
             },

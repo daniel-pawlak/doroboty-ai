@@ -18,6 +18,7 @@ import { BrandMark } from "@/features/public/brand-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { currentPerson } from "./model";
 import { usePrototype } from "./store";
+import { ErrorBoundary, RouteError } from "./error-boundary";
 import { cn } from "@/lib/utils";
 const navigation = [
   { to: "/oferty", label: "Oferty" },
@@ -67,7 +68,7 @@ const employerNav = [
   ["/app/organizacja", "Organizacja", Building2],
 ] as const;
 export function Shell() {
-  const { state, issue, error, clearError } = usePrototype();
+  const { state, issue, synced, error, clearError, dismissSynced } = usePrototype();
   const person = currentPerson(state);
   const { pathname } = useLocation();
   const workspace = pathname.startsWith("/app") && person;
@@ -77,11 +78,12 @@ export function Shell() {
   useEffect(() => {
     if (lastPath.current !== pathname) {
       clearError();
+      dismissSynced();
       main.current?.focus();
       window.scrollTo(0, 0);
       lastPath.current = pathname;
     }
-  }, [pathname, clearError]);
+  }, [pathname, clearError, dismissSynced]);
   const nav =
     person?.role === "employer"
       ? employerNav
@@ -99,6 +101,9 @@ export function Shell() {
             </Link>
           </Notice>
         )}
+        {synced && !issue && (
+          <Notice>Wczytano zmiany zapisane w innej karcie tej przeglądarki.</Notice>
+        )}
       </>
       {error && (
         <p className="prototype-error" role="alert">
@@ -106,7 +111,9 @@ export function Shell() {
         </p>
       )}
       <div key={`${state.activePersonId}:${pathname}`}>
-        <Outlet />
+        <ErrorBoundary fallback={<RouteError />}>
+          <Outlet />
+        </ErrorBoundary>
       </div>
     </>
   );

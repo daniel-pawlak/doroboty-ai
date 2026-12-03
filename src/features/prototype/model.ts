@@ -11,6 +11,10 @@ const id = z
 const shortText = z.string().trim().min(1).max(200);
 const text = z.string().trim().max(12000);
 export const MIN_APPLICATION_ANSWER_LENGTH = 20;
+export const MAX_OWN_CONTRIBUTION_LENGTH = 600;
+export const verificationValues = ["unchecked", "confirmed", "partial", "not_confirmed"] as const;
+export type Verification = (typeof verificationValues)[number];
+const ownContribution = text.max(MAX_OWN_CONTRIBUTION_LENGTH);
 const companySchema = z.object({
   id,
   slug: id,
@@ -115,6 +119,10 @@ const applicationSchema = z.object({
   answer: text.min(MIN_APPLICATION_ANSWER_LENGTH),
   sourceNotes: text,
   generatedAnswer: text,
+  /** Candidate's own words about their personal part of the work; optional for version-1 saves. */
+  ownContribution: ownContribution.optional(),
+  /** Employer-only result of checking the own-contribution statement in a conversation. */
+  verification: z.enum(verificationValues).optional(),
   score: z.number().int().min(0).max(100),
   summary: text,
   stage: z.enum(stages),
@@ -129,6 +137,7 @@ const draftSchema = z.object({
   notes: text,
   generated: text,
   answer: text,
+  ownContribution: ownContribution.optional(),
 });
 export const stateSchema = z
   .object({
@@ -201,15 +210,24 @@ export type Action =
   | { type: "select_person"; id: string | null }
   | { type: "profile"; value: z.infer<typeof profileSchema> }
   | { type: "toggle_saved"; jobId: string }
-  | { type: "draft"; jobId: string; notes: string; generated: string; answer: string }
+  | {
+      type: "draft";
+      jobId: string;
+      notes: string;
+      generated: string;
+      answer: string;
+      ownContribution?: string;
+    }
   | {
       type: "submit";
       jobId: string;
       notes: string;
       generated: string;
       answer: string;
+      ownContribution?: string;
       consent: boolean;
     }
+  | { type: "verify"; applicationId: string; verification: Verification }
   | { type: "stage"; applicationId: string; stage: Stage; note: string }
   | { type: "withdraw"; applicationId: string }
   | { type: "publish"; job: z.infer<typeof jobSchema> }
@@ -288,7 +306,12 @@ export function transition(
     else s.saved.push({ candidateId: p.id, jobId: action.jobId });
   } else if (action.type === "draft") {
     const p = candidate();
-    const draft = draftSchema.parse({ candidateId: p.id, ...action });
+    const draft = draftSchema.parse({
+      candidateId: p.id,
+      ...action,
+      // Keep legacy-compatible drafts unchanged when the optional statement is empty.
+      ownContribution: action.ownContribution?.trim() ? action.ownContribution : undefined,
+    });
     s.drafts = s.drafts.filter((x) => !(x.candidateId === p.id && x.jobId === action.jobId));
     s.drafts.push(draft);
   } else if (action.type === "submit") {
@@ -308,6 +331,7 @@ export function transition(
         candidateName: p.name,
         cv: p.cv,
         answer: action.answer,
+        ...(action.ownContribution?.trim() ? { ownContribution: action.ownContribution } : {}),
         sourceNotes: action.notes,
         generatedAnswer: action.generated,
         score: p.exampleScore,
@@ -335,6 +359,14 @@ export function transition(
     }
     application.stage = stage;
     application.events.push({ stage, at: now, note: action.type === "stage" ? action.note : "" });
+  } else if (action.type === "verify") {
+    const p = employer();
+    const application = s.applications.find((x) => x.id === action.applicationId);
+    if (!application || application.companyId !== p.companyId)
+      return fail("Nie znaleziono aplikacji.");
+    if (["hired", "rejected", "withdrawn"].includes(application.stage))
+      fail("Proces jest zakończony, nie można zmienić oceny.");
+    application.verification = z.enum(verificationValues).parse(action.verification);
   } else if (action.type === "publish") {
     const p = employer();
     const job = jobSchema.parse(action.job);

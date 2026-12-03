@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialState, transition, stateSchema, type State } from "./model";
+import { ownContributionScenario } from "./scenario";
 const time = "2026-11-03T10:00:00.000Z";
 function as(state: State, id: string) {
   return transition(state, { type: "select_person", id });
@@ -137,5 +138,77 @@ describe("coherent browser scenario", () => {
     expect(() =>
       transition(state, { type: "publish", job: { ...updated, salaryMin: 500, salaryMax: 1 } }),
     ).toThrow();
+  });
+});
+describe("own-contribution card", () => {
+  const base = {
+    type: "submit" as const,
+    notes: "",
+    generated: "",
+    answer: "Approved application with sufficient context.",
+    consent: true,
+  };
+  it("stores the candidate's own words and omits an empty statement", () => {
+    const s = as(initialState(), "candidate-anna");
+    const withText = transition(
+      s,
+      { ...base, jobId: s.jobs[0].id, ownContribution: "Sama zmieniłam krok kategoryzacji." },
+      time,
+      "application-own",
+    );
+    expect(withText.applications.at(-1)?.ownContribution).toBe(
+      "Sama zmieniłam krok kategoryzacji.",
+    );
+    const empty = transition(
+      s,
+      { ...base, jobId: s.jobs[1].id, ownContribution: "   " },
+      time,
+      "application-empty",
+    );
+    expect(empty.applications.at(-1)).not.toHaveProperty("ownContribution");
+  });
+  it("lets only the owning employer record verification until a terminal stage", () => {
+    const app = "application-anna";
+    let s = as(submitted(), "employer-northstar");
+    expect(() =>
+      transition(s, { type: "verify", applicationId: app, verification: "confirmed" }),
+    ).toThrow("Nie znaleziono");
+    s = as(s, "candidate-anna");
+    expect(() =>
+      transition(s, { type: "verify", applicationId: app, verification: "confirmed" }),
+    ).toThrow("pracodawcy");
+    s = as(s, "employer-brightlabs");
+    s = transition(s, { type: "verify", applicationId: app, verification: "partial" });
+    expect(s.applications.find((x) => x.id === app)?.verification).toBe("partial");
+    s = transition(s, { type: "stage", applicationId: app, stage: "rejected", note: "" }, time);
+    expect(() =>
+      transition(s, { type: "verify", applicationId: app, verification: "confirmed" }),
+    ).toThrow("zakończony");
+  });
+  it("accepts version-1 saves without the new optional fields", () => {
+    const legacy = structuredClone(submitted()) as State;
+    for (const a of legacy.applications) {
+      delete a.ownContribution;
+      delete a.verification;
+    }
+    expect(stateSchema.parse(legacy).applications.at(-1)?.verification).toBeUndefined();
+  });
+  it("builds a valid six-application test scenario for the BrightLabs employer", () => {
+    const s = ownContributionScenario();
+    expect(s.activePersonId).toBe("employer-brightlabs");
+    expect(s.applications).toHaveLength(6);
+    expect(new Set(s.applications.map((x) => x.jobId)).size).toBe(1);
+    expect(s.applications.filter((x) => !x.ownContribution)).toHaveLength(1);
+    expect(stateSchema.parse(s)).toEqual(s);
+  });
+});
+describe("own-contribution drafts", () => {
+  it("keeps the statement in a draft and omits it when empty", () => {
+    const s = as(initialState(), "candidate-anna");
+    const draft = { type: "draft" as const, jobId: s.jobs[0].id, notes: "", generated: "" };
+    const filled = transition(s, { ...draft, answer: "x", ownContribution: "Mój moduł." });
+    expect(filled.drafts.at(-1)?.ownContribution).toBe("Mój moduł.");
+    const empty = transition(s, { ...draft, answer: "x", ownContribution: "" });
+    expect(JSON.parse(JSON.stringify(empty.drafts.at(-1)))).not.toHaveProperty("ownContribution");
   });
 });

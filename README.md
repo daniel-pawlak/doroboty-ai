@@ -38,4 +38,6 @@ npm run preview
 
 The static output is dist/. Browser checks require an already provisioned Playwright Chromium; starting the app never installs it. See [participant guide](docs/PARTICIPANT_GUIDE.md), [architecture](docs/architecture.md), [current features](FEATURES.md) and [case protocol](docs/case/CASE_PROTOCOL.md).
 
+The published version is deployed on Vercel; see [deployment](docs/deployment.md) for release, smoke check, rollback and the outage owner. Report problems as GitHub issues with the [Bug template](https://github.com/daniel-pawlak/doroboty-ai/issues/new?template=bug.yml).
+
 To distribute a baseline participant package, run npm run package:participant -- /absolute/output/directory. This excludes Git history and instructor source material. Never distribute this repository’s history as a stage-safe packet.

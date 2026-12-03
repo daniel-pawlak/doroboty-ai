@@ -23,13 +23,17 @@ Karolina and Tomasz see their respective companies in the interface; this is rol
 
 ## Save, share and recover
 
-Changes survive reload in this browser. Settings can export a JSON file, import a scenario or reset to fixtures. Import/reset asks before replacing state. If a save is incompatible, download the original before resetting. Storage failure is shown explicitly; export before closing the tab. Use one editing tab at a time.
+Changes survive reload in this browser. Settings can export a JSON file, import a scenario or reset to fixtures. Import/reset asks before replacing state. If a save is incompatible, download the original before resetting. Storage failure is shown explicitly; export before closing the tab. Other tabs of the same browser load your saved changes automatically and show a notice. If a page fails unexpectedly, the app shows a recovery screen; your saved data is not changed.
 
 A URL shares the interface, not your local changes. To transfer a scenario, share the exported file and import it in the other browser. Exports include all personas, applications and notes; never enter real personal data.
 
 ## Static build
 
 Run npm run build. Serve dist/ through any static HTTP host. No provider account is needed for local development. Do not open index.html via file://; ES modules need HTTP. Hash links work without route rewrite configuration.
+
+## Reporting problems
+
+Report a bug as a GitHub issue with the Bug template: https://github.com/daniel-pawlak/doroboty-ai/issues/new?template=bug.yml. Include the page, selected persona, hash route and steps to reproduce. Do not attach exported scenario files or any real personal data. If the published version is unavailable, run the prototype locally (see Start) and import your exported scenario.
 
 ## Verification
 
