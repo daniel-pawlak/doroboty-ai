@@ -34,7 +34,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 export function PersonPicker() {
-  const { state, run } = usePrototype();
+  const { state, selectPerson } = usePrototype();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = params.get("next");
@@ -58,7 +58,7 @@ export function PersonPicker() {
             <Button
               variant="outline"
               onClick={() => {
-                run({ type: "select_person", id: person.id });
+                selectPerson(person);
                 navigate(
                   person.role === "candidate"
                     ? (safeNext ?? "/app")

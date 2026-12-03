@@ -68,7 +68,7 @@ const employerNav = [
   ["/app/organizacja", "Organizacja", Building2],
 ] as const;
 export function Shell() {
-  const { state, issue, synced, error, clearError, dismissSynced } = usePrototype();
+  const { state, issue, synced, error, clearError, dismissSynced, logout } = usePrototype();
   const person = currentPerson(state);
   const { pathname } = useLocation();
   const workspace = pathname.startsWith("/app") && person;
@@ -188,7 +188,7 @@ export function Shell() {
               <Link className="nav-link" to="/oferty">
                 Wszystkie oferty
               </Link>
-              <Link className="nav-link" to="/auth/sign-in">
+              <Link className="nav-link" to="/auth/sign-in" onClick={logout}>
                 Zmień osobę
               </Link>
             </nav>
@@ -202,7 +202,9 @@ export function Shell() {
                     ? "Strefa pracodawcy"
                     : "Case study"}
               </span>
-              <Link to="/auth/sign-in">{person.name}</Link>
+              <Link to="/auth/sign-in" onClick={logout}>
+                {person.name}
+              </Link>
             </div>
             <main id="main" ref={main} tabIndex={-1} className="main-content outline-none">
               {content}
@@ -264,6 +266,7 @@ export function Shell() {
                         "hidden md:inline-flex",
                       )}
                       to="/auth/sign-in"
+                      onClick={logout}
                       aria-label="Zmień osobę"
                       title="Zmień osobę"
                     >
