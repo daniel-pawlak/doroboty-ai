@@ -1,7 +1,15 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { initialState, transition, type Action, type State } from "./model";
 import { ownContributionScenario } from "./scenario";
-import { parseState, readState, saveState, type StoragePort } from "./storage";
+import { STORAGE_KEY, parseState, readState, saveState, type StoragePort } from "./storage";
 function browserStorage(): StoragePort | null {
   try {
     return window.localStorage;
@@ -15,17 +23,26 @@ function useStore() {
   const [issue, setIssue] = useState(loaded.issue);
   const [error, setError] = useState("");
   const [blocked, setBlocked] = useState(loaded.blocked);
+  const [synced, setSynced] = useState(false);
   const latest = useRef(state);
+  /** True while this tab holds changes that are not in localStorage. */
+  const unsaved = useRef(false);
   function commit(next: State, replace = false) {
     latest.current = next;
     setState(next);
     setError("");
-    if (blocked && !replace) return;
+    setSynced(false);
+    if (blocked && !replace) {
+      unsaved.current = true;
+      return;
+    }
     try {
       saveState(browserStorage(), next);
       setIssue("");
+      unsaved.current = false;
       if (replace) setBlocked(false);
     } catch (e) {
+      unsaved.current = true;
       setIssue((e as Error).message);
     }
   }
@@ -55,11 +72,38 @@ function useStore() {
   useEffect(() => {
     document.documentElement.classList.remove("dark");
   }, []);
+  // Another tab of this origin saved the scenario: adopt it instead of overwriting it later.
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key !== STORAGE_KEY || event.newValue === null) return;
+      if (unsaved.current) {
+        setIssue(
+          "Inna karta zapisała nowsze dane, a ta karta ma niezapisane zmiany. Wyeksportuj je w ustawieniach, zanim przeładujesz stronę.",
+        );
+        return;
+      }
+      let next: State;
+      try {
+        next = parseState(event.newValue);
+      } catch {
+        return;
+      }
+      latest.current = next;
+      setState(next);
+      setBlocked(false);
+      setIssue("");
+      setSynced(true);
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   return {
     state,
     issue,
     error,
     blocked,
+    synced,
+    dismissSynced: useCallback(() => setSynced(false), []),
     original: loaded.original,
     run,
     importState,

@@ -1001,3 +1001,64 @@ test("candidate snapshot supports custom CV and long content at desktop and mobi
     record.answer,
   );
 });
+
+test("unexpected render error shows a recovery screen and leaves saved data untouched", async ({
+  page,
+}) => {
+  await choose(page, "Anna Kowalska");
+  const before = await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY);
+  await page.addInitScript(() => {
+    Object.defineProperty(Intl.DateTimeFormat.prototype, "format", {
+      get() {
+        return () => {
+          throw new Error("Simulated render failure");
+        };
+      },
+    });
+  });
+  await page.goto("/#/oferty/ai-product-manager");
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Nie udało się wyświetlić tej strony", level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Odśwież stronę", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "zgłoś problem" })).toHaveAttribute(
+    "href",
+    /issues\/new\?template=bug\.yml$/,
+  );
+  expect(await page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY)).toBe(before);
+  await expect(page.getByRole("link", { name: "Wróć do ofert", exact: true })).toHaveAttribute(
+    "href",
+    "#/oferty",
+  );
+  await page.getByRole("link", { name: "Ustawienia danych", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Eksportuj dane" })).toBeVisible();
+  await expect(page.getByText("Nie udało się wyświetlić tej strony")).toHaveCount(0);
+});
+
+test("changes saved in another tab are loaded instead of being overwritten", async ({
+  context,
+}) => {
+  const first = await context.newPage();
+  const second = await context.newPage();
+  await second.goto("/#/");
+  await choose(first, "Anna Kowalska");
+  await expect(
+    second.getByText("Wczytano zmiany zapisane w innej karcie tej przeglądarki."),
+  ).toBeVisible();
+  await second.goto("/#/oferty/ai-product-manager");
+  const save = second.getByRole("button", { name: "Zapisz ofertę", exact: true });
+  await save.click();
+  await expect(save).toHaveAttribute("aria-pressed", "true");
+  await first.goto("/#/oferty/ai-product-manager");
+  await first.reload();
+  await expect(first.getByRole("button", { name: "Zapisz ofertę", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const stored = await first.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!).activePersonId,
+    STORAGE_KEY,
+  );
+  expect(stored).toBe("candidate-anna");
+});
