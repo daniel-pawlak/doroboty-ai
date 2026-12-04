@@ -20,6 +20,11 @@ if (posthogToken && posthogHost) {
     session_recording: {
       maskAllInputs: true,
       maskTextSelector: "*",
+      // `ph-no-capture` marks private areas for autocapture only; replay keeps their masked
+      // layout so usability sessions still show how forms are used.
+      blockClass: "ph-no-replay",
+      // rrweb records file input values unmasked.
+      blockSelector: 'input[type="file"]',
     },
     logs: {
       serviceName: "doroboty-ai-case-web",

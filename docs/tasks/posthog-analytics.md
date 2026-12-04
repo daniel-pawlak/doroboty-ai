@@ -14,3 +14,12 @@ The PostHog wizard PR adds browser analytics, identity, logs and ten workflow ev
 - `./scripts/verify` (no PostHog variables): formatting, kit integrity, lint, types, 32 unit tests, build and 36 Chromium journeys passed.
 - Local dev build with a test token and a local capture sink instead of PostHog: a job search with a marker query, persona selection and a simulated render error produced `$pageview`, `job_search_submitted` (`has_query` only), `$identify`, `prototype_person_selected` (`role` only) and one `$exception` with stack and component stack. The marker text appeared in no request. `$current_url` was recorded without the hash route, so only one pageview is sent per load.
 - Not verified locally: session replay and autocapture depend on PostHog project remote config, which the sink did not serve. Delivery into the real project needs the Vercel variables and a manual walkthrough.
+
+## Follow-up: autocapture exclusions and replay check
+
+Intent: confirm autocapture and session replay are enabled in code, give one simple public test button, and keep autocapture out of places where users type or see private information.
+
+- Code: `posthog.init` leaves autocapture and session replay on (SDK defaults); the PostHog project settings decide whether they actually run.
+- `ph-no-capture` now marks the candidate profile view/form and CV section, the application form, the application record (CV, answers, recruiting note) and the scenario import input. Replay uses `ph-no-replay` as its block class so those areas still appear masked, and blocks file inputs.
+- Test button: "Zobacz oferty" on the home page (public, no private data).
+- Local sink check (sink served an autocapture/replay-enabled remote config and the SDK's recorder): clicking "Zobacz oferty" produced one `$autocapture` click without text; focusing/typing in the profile form and "Zapisz profil" produced no `$autocapture` (only `candidate_profile_saved`). Decompressed replay snapshots contained the full DOM with every text node and input value replaced by `*`; three typed markers, the persona name, bio and location were absent.

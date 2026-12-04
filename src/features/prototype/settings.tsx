@@ -72,7 +72,7 @@ export function SettingsPage() {
           <Button variant="outline" render={<label />}>
             Importuj dane
             <input
-              className="sr-only"
+              className="ph-no-capture sr-only"
               type="file"
               accept="application/json,.json"
               aria-label="Importuj plik scenariusza"
