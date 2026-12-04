@@ -9,4 +9,3 @@ artifacts/
 .env*
 npm-debug.log*
 .vercel/
-.env

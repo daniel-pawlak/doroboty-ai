@@ -130,7 +130,7 @@ function useStore(posthogEnabled: boolean) {
 
       try {
         if (identifiedPersonId.current) posthog.reset();
-        posthog.identify(person.id, { name: person.name, role: person.role });
+        posthog.identify(person.id, { role: person.role });
       } catch {
         // Analytics must not interfere with selecting a prototype account.
       }

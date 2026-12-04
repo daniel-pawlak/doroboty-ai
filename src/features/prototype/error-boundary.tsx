@@ -1,4 +1,5 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import posthog from "posthog-js";
 import { Link } from "react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { downloadText } from "./settings";
@@ -8,7 +9,8 @@ const ISSUE_URL = "https://github.com/daniel-pawlak/doroboty-ai/issues/new?templ
 
 /**
  * Catches unexpected render errors so the user gets a recovery screen instead of a blank page.
- * React reports the caught error to the console itself; nothing is sent elsewhere.
+ * React reports the caught error to the console itself. When PostHog was initialized, the error
+ * (message, stack and component stack, no scenario data) is also sent to Error Tracking.
  */
 export class ErrorBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },
@@ -17,6 +19,14 @@ export class ErrorBoundary extends Component<
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    if (!posthog.__loaded) return;
+    try {
+      posthog.captureException(error, { component_stack: info.componentStack ?? undefined });
+    } catch {
+      // Error reporting must not interfere with the recovery screen.
+    }
   }
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;

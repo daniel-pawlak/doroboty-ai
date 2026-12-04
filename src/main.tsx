@@ -1,4 +1,4 @@
-import { PostHogErrorBoundary, PostHogProvider } from "@posthog/react";
+import { PostHogProvider } from "@posthog/react";
 import posthog from "posthog-js";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,6 +13,14 @@ if (posthogToken && posthogHost) {
   posthog.init(posthogToken, {
     api_host: posthogHost,
     defaults: "2026-08-30",
+    // Profiles, CVs, applications and notes are free text: autocapture and replay keep
+    // interaction structure but never record rendered text, input values or attributes.
+    mask_all_text: true,
+    mask_all_element_attributes: true,
+    session_recording: {
+      maskAllInputs: true,
+      maskTextSelector: "*",
+    },
     logs: {
       serviceName: "doroboty-ai-case-web",
       environment: import.meta.env.MODE,
@@ -35,12 +43,6 @@ const app = <App posthogEnabled={posthogEnabled} />;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {posthogEnabled ? (
-      <PostHogProvider client={posthog}>
-        <PostHogErrorBoundary>{app}</PostHogErrorBoundary>
-      </PostHogProvider>
-    ) : (
-      app
-    )}
+    {posthogEnabled ? <PostHogProvider client={posthog}>{app}</PostHogProvider> : app}
   </StrictMode>,
 );
