@@ -1,5 +1,6 @@
 import { Link, useLocation, useParams, useSearchParams } from "react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { usePostHog } from "@posthog/react";
 import { ArrowUpRight, Users, MapPin, BriefcaseBusiness, Bookmark } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Search, ArrowRight, Monitor, X } from "lucide-react";
@@ -97,7 +98,8 @@ function LocalMap({ jobs }: { jobs: JobWithCompany[] }) {
   );
 }
 export function JobsPage() {
-  const { state } = usePrototype();
+  const posthog = usePostHog();
+  const { state, posthogEnabled } = usePrototype();
   const person = currentPerson(state);
   const [params, setParams] = useSearchParams();
   const filters = parseJobFilters(Object.fromEntries(params));
@@ -141,10 +143,24 @@ export function JobsPage() {
     const data = new FormData(e.currentTarget);
     const next = new URLSearchParams(params);
     next.delete("page");
-    for (const key of ["query", "location"]) {
-      const value = String(data.get(key) ?? "").trim();
+    const query = String(data.get("query") ?? "").trim();
+    const location = String(data.get("location") ?? "").trim();
+    for (const [key, value] of [
+      ["query", query],
+      ["location", location],
+    ]) {
       if (value) next.set(key, value);
       else next.delete(key);
+    }
+    if (posthogEnabled) {
+      try {
+        posthog.capture("job_search_submitted", {
+          has_query: Boolean(query),
+          has_location: Boolean(location),
+        });
+      } catch {
+        // Analytics must not interfere with job searches.
+      }
     }
     setParams(next);
   }

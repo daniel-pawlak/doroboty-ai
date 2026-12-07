@@ -72,7 +72,7 @@ export function SettingsPage() {
           <Button variant="outline" render={<label />}>
             Importuj dane
             <input
-              className="sr-only"
+              className="ph-no-capture sr-only"
               type="file"
               accept="application/json,.json"
               aria-label="Importuj plik scenariusza"
@@ -149,8 +149,10 @@ export function PrivacyPage() {
         </p>
         <p>
           Profile, aplikacje i ustawienia pozostają w pamięci tej przeglądarki. Aplikacja nie wysyła
-          ich do bazy, dostawcy AI ani systemu analitycznego. Plik eksportu zawiera cały lokalny
-          scenariusz, w tym notatki.
+          ich do bazy ani dostawcy AI. Jeśli analityka jest włączona, rejestruje ona podstawowe
+          działania, kliknięcia i zamaskowane nagranie sesji: bez treści profili, CV, aplikacji,
+          notatek, wyszukiwań ani wpisywanych danych. Plik eksportu zawiera cały lokalny scenariusz,
+          w tym notatki.
         </p>
         <p>
           Możesz usunąć zmiany przyciskiem „Resetuj scenariusz” w ustawieniach lub wyczyścić dane
