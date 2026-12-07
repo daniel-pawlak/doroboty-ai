@@ -1,4 +1,6 @@
-import { HashRouter, Routes, Route, Navigate } from "react-router";
+import { useEffect, useRef } from "react";
+import { HashRouter, Routes, Route, Navigate, useLocation } from "react-router";
+import { usePostHog } from "@posthog/react";
 import { PrototypeProvider } from "./store";
 import { Shell, NotFound } from "./shell";
 import HomePage from "./home";
@@ -148,11 +150,28 @@ function AppRoutes() {
     </Routes>
   );
 }
+/** Sends one PostHog `$pageview` per hash route path; query changes alone are not new pages. */
+function RoutePageviews() {
+  const { pathname } = useLocation();
+  const posthog = usePostHog();
+  const lastPath = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
+    try {
+      posthog.capture("$pageview");
+    } catch {
+      // Analytics must not interfere with navigation.
+    }
+  }, [pathname, posthog]);
+  return null;
+}
 export function App({ posthogEnabled }: { posthogEnabled: boolean }) {
   return (
     <ErrorBoundary fallback={<AppError />}>
       <PrototypeProvider posthogEnabled={posthogEnabled}>
         <HashRouter>
+          {posthogEnabled && <RoutePageviews />}
           <AppRoutes />
         </HashRouter>
       </PrototypeProvider>

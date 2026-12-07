@@ -2,6 +2,7 @@ import { PostHogProvider } from "@posthog/react";
 import posthog from "posthog-js";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { withAnalyticsRoute } from "./lib/posthog-route";
 import { App } from "./features/prototype/app";
 import "./app/globals.css";
 
@@ -13,6 +14,11 @@ if (posthogToken && posthogHost) {
   posthog.init(posthogToken, {
     api_host: posthogHost,
     defaults: "2026-08-30",
+    // Hash routes change without a page load: App sends one `$pageview` per route, and every
+    // event reports the route path (without its query) as its URL.
+    capture_pageview: false,
+    capture_pageleave: true,
+    before_send: withAnalyticsRoute,
     // Profiles, CVs, applications and notes are free text: autocapture and replay keep
     // interaction structure but never record rendered text, input values or attributes.
     mask_all_text: true,
